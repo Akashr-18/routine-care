@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { DOC_CATEGORIES, deleteDoc, listDocs, type Bucket, type Data, type Doc } from "@/lib/store";
 import { daysBetween, fromKey } from "@/lib/schedule";
 import type { DocDraft } from "./DocumentForm";
 import { chip } from "./Lists";
 import Sheet from "./Sheet";
+import DocumentPreview from "./DocumentPreview";
 import Icon, { type IconName } from "./Icon";
 
 const ATTENTION_DAYS = 60;
@@ -29,6 +30,7 @@ export default function Vault({ data, today, update, saved, addDocument }: {
   const [pinSheet, setPinSheet] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [error, setError] = useState("");
+  const [removing, setRemoving] = useState(false);
 
   const refresh = () => listDocs().then((d) => setDocs(d.sort((a, b) => b.added.localeCompare(a.added))))
     .catch(() => setError("This browser is blocking storage. Private windows often do; try a normal one."));
@@ -40,7 +42,7 @@ export default function Vault({ data, today, update, saved, addDocument }: {
     return () => document.removeEventListener("visibilitychange", hide);
   }, [data.pin]);
 
-  if (data.pin && !unlocked) return <LockScreen pin={data.pin} onOpen={() => setUnlocked(true)} />;
+  if (data.pin && !unlocked) return <LockScreen pin={data.pin} onOpen={() => { setUnlocked(true); setRemoving(false); }} />;
 
   const bucket = data.buckets.find((b) => b.name === bucketName);
   const query = search.trim().toLowerCase();
@@ -83,8 +85,9 @@ export default function Vault({ data, today, update, saved, addDocument }: {
           <p className="text-[13px] text-muted">Everything important, in one place</p>
         </div>
         <button onClick={() => (data.pin ? setUnlocked(false) : setPinSheet(true))}
+          aria-label={data.pin ? "Vault is unlocked. Lock it" : "Set a PIN"}
           className="mt-0.5 flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border border-line bg-stand px-3 text-xs font-bold text-gold">
-          <Icon name="lock" className="size-3.5" />{data.pin ? "Locked" : "Set PIN"}
+          <Icon name={data.pin ? "unlock" : "lock"} className="size-3.5" />{data.pin ? "Unlocked" : "Set PIN"}
         </button>
       </header>
 
@@ -184,6 +187,12 @@ export default function Vault({ data, today, update, saved, addDocument }: {
       )}
 
       <p className="mt-6 text-xs text-muted">Files stay on this device and are not encrypted. The PIN only hides this screen. Keep your originals.</p>
+      {data.pin && (
+        <button className="btn-quiet mt-3" onClick={() => {
+          if (!removing) return setRemoving(true);
+          update((d) => ({ ...d, pin: "" })); setRemoving(false); setUnlocked(false);
+        }}>{removing ? "Tap again to remove the PIN" : "Remove PIN lock"}</button>
+      )}
 
       <AnimatePresence>
         {creating && <NewBucket key="new" buckets={data.buckets} onClose={() => setCreating(false)}
@@ -202,12 +211,20 @@ const pinProps = { type: "password", inputMode: "numeric", pattern: "[0-9]{4}", 
 
 function LockScreen({ pin, onOpen }: { pin: string; onOpen: () => void }) {
   const [value, setValue] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const wrong = value.length === 4 && value !== pin;
   return (
-    <div className="mt-24 text-center">
+    <div className="pt-1 text-center">
+      <div className="mb-20 flex justify-end">
+        <button onClick={() => input.current?.focus()} aria-label="Vault is locked. Enter PIN to unlock"
+          className="flex h-[30px] items-center gap-1.5 rounded-full border border-ball bg-wine px-3 text-xs font-bold text-gold">
+          <Icon name="lock" className="size-3.5" />Locked
+        </button>
+      </div>
       <Icon name="lock" className="mx-auto size-10 text-gold" />
       <h1 className="heading my-3">Vault locked</h1>
-      <input {...pinProps} autoFocus aria-label="Enter your PIN" value={value} className="field !w-40 text-center tracking-[0.5em]"
+      <p className="mb-3 text-sm text-muted">Enter your PIN to unlock</p>
+      <input ref={input} {...pinProps} autoFocus aria-label="Enter your PIN" value={value} className="field !w-40 text-center tracking-[0.5em]"
         onChange={(e) => { setValue(e.target.value); if (e.target.value === pin) onOpen(); }} />
       <p role="alert" className="mt-2 h-5 text-sm text-gold">{wrong ? "Wrong PIN. Try again." : ""}</p>
     </div>
@@ -264,7 +281,7 @@ function ViewFile({ doc, onClose, onDelete }: { doc: Doc; onClose: () => void; o
   }, [doc]);
   return (
     <Sheet title={doc.name} onClose={onClose}>
-      {url && doc.file.type.startsWith("image/") && <img src={url} alt={doc.name} className="mb-3 w-full rounded-lg" />}
+      <DocumentPreview file={doc.file} name={doc.name} />
       <p className="mb-3 break-all text-sm text-muted">{doc.fileName}, {(doc.file.size / 1024).toFixed(0)} KB</p>
       <div className="flex gap-2">
         <a className="btn-main flex-1" href={url || undefined} download={doc.fileName}>Download</a>

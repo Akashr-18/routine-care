@@ -22,7 +22,7 @@ Tap "Celebration photo" (or the gear on History) to use a photo from your device
 ## Limits of this version
 - No notifications: you open the app to see what is due.
 - Data does not sync between devices, and clearing browser data erases it.
-- Vault files are not encrypted. The optional PIN only hides the screen.
+- Vault files are not encrypted. The optional PIN only hides the screen: the pill on Docs locks it, the PIN unlocks it, and "Remove PIN lock" turns it off.
 - Existing Base44 reminders are not imported; add them again (the quick picks under + help).
 - It needs a connection to load.
 
@@ -34,6 +34,7 @@ Tap "Celebration photo" (or the gear on History) to use a photo from your device
 | `components/Lists.tsx` | All reminders |
 | `components/History.tsx`, `lib/history.ts` | History chart and day, week, month lists |
 | `components/DocumentForm.tsx` | Add document screen |
+| `components/DocumentPreview.tsx` | Photo and PDF preview |
 | `components/Vault.tsx` | Buckets, categories, files |
 | `lib/schedule.ts` | Repeat rules and templates |
 | `lib/store.ts` | Saving on the device |
