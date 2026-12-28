@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night: #0b0b0f;
+  --color-stand: #16161d;
+  --color-bar: #121218;
+  --color-line: #26262f;
+  --color-chalk: #f4f4f6;
+  --color-muted: #9b9ba6;
+  --color-ball: #e11d2e;
+  --color-gold: #ffd166;
+  --color-amber: #f5b82e;
+  --color-wine: #3b1720;
+  --color-rose: #ff6b76;
+  --font-score: "Barlow Condensed", system-ui, sans-serif;
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+}
+
+html { color-scheme: dark; }
+body { @apply bg-night text-chalk font-sans antialiased; min-height: 100dvh; }
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+button { cursor: pointer; }
+
+@utility field { @apply w-full min-w-0 rounded-xl border border-line bg-night px-3 py-2.5 text-base text-chalk; }
+@utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold; }
+@utility btn-main { @apply btn bg-ball text-white hover:brightness-110; }
+@utility btn-quiet { @apply btn border border-[#34343f] text-chalk hover:border-muted; }
+@utility card { @apply rounded-2xl border border-line/80 bg-stand; }
+@utility heading { @apply font-score text-xl font-bold uppercase tracking-wide; }
