@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { describe, dueLabel, fromKey, weekStats, type Done, type Reminder } from "@/lib/schedule";
+import { photoUrl } from "@/lib/image";
 import Icon, { categoryIcon } from "./Icon";
 import type { Props } from "./types";
 
@@ -29,12 +30,8 @@ export default function Today({ data, today, update, mark, undo, edit }: Props) 
   const pickPhoto = async (file?: File) => {
     if (!file) return;
     try {
-      const img = await createImageBitmap(file);
-      const scale = Math.min(1, 900 / img.width);
-      const c = document.createElement("canvas");
-      c.width = img.width * scale; c.height = img.height * scale;
-      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-      update((d) => ({ ...d, photo: c.toDataURL("image/jpeg", 0.8) }));
+      const photo = await photoUrl(file);
+      update((d) => ({ ...d, photo }));
       setPhotoError("");
     } catch { setPhotoError("That image could not be opened. Try a JPG or PNG."); }
   };

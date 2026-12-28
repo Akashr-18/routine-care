@@ -4,12 +4,13 @@ import type { Done, Reminder } from "./schedule";
 export type Bucket = { name: string; needs: string[] }; // needs: documents you expect to keep in it
 export type Data = { reminders: Reminder[]; history: Done[]; buckets: Bucket[]; pin: string; photo: string };
 export type Doc = {
-  id: string; name: string; bucket: string; category: string;
+  id: string; name: string; buckets: string[]; category: string;
   expires: string; added: string; fileName: string; file: Blob;
   need?: string; renews?: boolean;
+  bucket?: string; // first version: a single bucket
 };
 
-export const DOC_CATEGORIES = ["Policy", "Bill", "ID document", "Warranty", "Other"];
+export const DOC_CATEGORIES = ["Identity", "Insurance", "Bills", "Vehicle", "Medical", "Other"];
 export const EMPTY: Data = {
   reminders: [], history: [], pin: "", photo: "",
   buckets: [
@@ -49,6 +50,9 @@ function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBReques
     };
   });
 }
-export const listDocs = () => run<Doc[]>("readonly", (s) => s.getAll());
+// Documents saved by the first version had one bucket and different category names.
+const RENAMED: Record<string, string> = { Policy: "Insurance", Bill: "Bills", "ID document": "Identity", Warranty: "Other" };
+export const listDocs = async () => (await run<Doc[]>("readonly", (s) => s.getAll()))
+  .map((d) => ({ ...d, buckets: d.buckets ?? [d.bucket!], category: RENAMED[d.category] ?? d.category }));
 export const putDoc = (d: Doc) => run<void>("readwrite", (s) => s.put(d));
 export const deleteDoc = (id: string) => run<void>("readwrite", (s) => s.delete(id));

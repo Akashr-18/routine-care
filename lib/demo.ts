@@ -23,7 +23,7 @@ export async function seedDemo(): Promise<Data> {
     history: [{ id: "h", reminderId: "skin", title: skin.title, on: DEMO_TODAY, previousDue: DEMO_TODAY, kind: "done", before: skin }, ...past],
   };
   const doc = (id: string, bucket: string, name: string, need = "", days = 0, renews = false) =>
-    putDoc({ id, bucket, name, need, renews, category: bucket === "Identity" ? "ID document" : bucket.startsWith("Bills") ? "Bill" : "Policy",
+    putDoc({ id, buckets: [bucket], name, need, renews, category: bucket === "Identity" ? "Identity" : bucket.startsWith("Bills") ? "Bills" : "Insurance",
       expires: days ? addDays(DEMO_TODAY, days) : "", added: `${DEMO_TODAY} ${id}`, fileName: `${name}.txt`, file: new Blob(["Sample file"], { type: "text/plain" }) });
   const [health, car, bills, identity] = data.buckets;
   await Promise.all([

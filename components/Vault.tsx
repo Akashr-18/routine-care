@@ -1,26 +1,29 @@
 "use client";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { DOC_CATEGORIES, deleteDoc, listDocs, putDoc, type Bucket, type Data, type Doc } from "@/lib/store";
+import { DOC_CATEGORIES, deleteDoc, listDocs, type Bucket, type Data, type Doc } from "@/lib/store";
 import { daysBetween, fromKey } from "@/lib/schedule";
-import { uid } from "./App";
+import type { DocDraft } from "./DocumentForm";
 import { chip } from "./Lists";
 import Sheet from "./Sheet";
 import Icon, { type IconName } from "./Icon";
 
-const MAX_MB = 10;
 const ATTENTION_DAYS = 60;
 const bucketIcon = (n: string): IconName =>
   /insur/i.test(n) ? "shield" : /bill|utilit/i.test(n) ? "receipt" : /ident|id\b/i.test(n) ? "id" : "folder";
 
+// A checklist item is covered by a file added for it, or one with the same name.
+const fills = (d: Doc, need: string) => d.need === need || d.name.toLowerCase() === need.toLowerCase();
+
 type Update = (c: (d: Data) => Data) => void;
 
-export default function Vault({ data, today, update }: { data: Data; today: string; update: Update }) {
+export default function Vault({ data, today, update, saved, addDocument }: {
+  data: Data; today: string; update: Update; saved: number; addDocument: (d: DocDraft) => void;
+}) {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [bucketName, setBucket] = useState("");
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
-  const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<Doc | null>(null);
   const [pinSheet, setPinSheet] = useState(false);
@@ -29,7 +32,7 @@ export default function Vault({ data, today, update }: { data: Data; today: stri
 
   const refresh = () => listDocs().then((d) => setDocs(d.sort((a, b) => b.added.localeCompare(a.added))))
     .catch(() => setError("This browser is blocking storage. Private windows often do; try a normal one."));
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { refresh(); }, [saved]);
   // Lock again when the app goes to the background.
   useEffect(() => {
     const hide = () => document.hidden && data.pin && setUnlocked(false);
@@ -41,8 +44,8 @@ export default function Vault({ data, today, update }: { data: Data; today: stri
 
   const bucket = data.buckets.find((b) => b.name === bucketName);
   const query = search.trim().toLowerCase();
-  const matches = docs.filter((d) => `${d.name} ${d.category} ${d.bucket}`.toLowerCase().includes(query));
-  const shown = matches.filter((d) => (!bucket || d.bucket === bucket.name) && (category === "All" || d.category === category));
+  const matches = docs.filter((d) => `${d.name} ${d.category} ${d.buckets.join(" ")}`.toLowerCase().includes(query));
+  const shown = matches.filter((d) => (!bucket || d.buckets.includes(bucket.name)) && (category === "All" || d.category === category));
   const attention = docs.filter((d) => d.expires && daysBetween(today, d.expires) <= ATTENTION_DAYS)
     .sort((a, b) => a.expires.localeCompare(b.expires));
 
@@ -65,7 +68,7 @@ export default function Vault({ data, today, update }: { data: Data; today: stri
       <button onClick={() => setOpen(d)} className="card flex w-full items-center gap-3 p-3 text-left">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-bold">{d.name}</span>
-          <span className="text-[13px] text-muted">{d.category} · {d.bucket}</span>
+          <span className="text-[13px] text-muted">{d.category} · {d.buckets.join(", ")}</span>
         </span>
         {d.expires && <span className="text-[13px] text-gold">{when(d)}</span>}
       </button>
@@ -103,8 +106,8 @@ export default function Vault({ data, today, update }: { data: Data; today: stri
           <h2 className="heading mb-2.5 mt-3">Buckets</h2>
           <ul className="grid grid-cols-2 gap-[11px]">
             {data.buckets.map((b) => {
-              const files = docs.filter((d) => d.bucket === b.name);
-              const ready = b.needs.filter((n) => files.some((f) => f.need === n)).length;
+              const files = docs.filter((d) => d.buckets.includes(b.name));
+              const ready = b.needs.filter((n) => files.some((f) => fills(f, n))).length;
               const fill = b.needs.length ? ready / b.needs.length : files.length ? 1 : 0;
               return (
                 <li key={b.name}>
@@ -150,15 +153,16 @@ export default function Vault({ data, today, update }: { data: Data; today: stri
           <div className="my-4 flex items-center justify-between gap-2">
             <button className="btn-quiet" onClick={() => setBucket("")}>Back</button>
             <h2 className="heading min-w-0 truncate">{bucket.name}</h2>
-            <button className="btn-main shrink-0" onClick={() => setAdding(true)}>Add file</button>
+            <button className="btn-main shrink-0" onClick={() => addDocument({ bucket: bucket.name })}>Add file</button>
           </div>
           {bucket.needs.length > 0 && (
             <ul className="card mb-3 space-y-1.5 p-3 text-sm">
               {bucket.needs.map((n) => {
-                const has = docs.some((d) => d.bucket === bucket.name && d.need === n);
+                const has = docs.some((d) => d.buckets.includes(bucket.name) && fills(d, n));
                 return (
                   <li key={n} className={`flex items-center gap-2 ${has ? "" : "text-muted"}`}>
                     <Icon name={has ? "check" : "clock"} className={`size-4 ${has ? "text-amber" : ""}`} />{n}{has ? "" : ", missing"}
+                    {!has && <button className="ml-auto font-bold text-gold" onClick={() => addDocument({ bucket: bucket.name, need: n, name: n })}>Add</button>}
                   </li>
                 );
               })}
@@ -171,7 +175,7 @@ export default function Vault({ data, today, update }: { data: Data; today: stri
           </div>
           <ul className="space-y-[11px]">{shown.map(row)}</ul>
           {!shown.length && <p className="py-4 text-muted">No files to show. Use Add file to store a PDF or photo here.</p>}
-          {!docs.some((d) => d.bucket === bucket.name) && (
+          {!docs.some((d) => d.buckets.includes(bucket.name)) && (
             <button className="btn-quiet mt-2" onClick={() => { update((d) => ({ ...d, buckets: d.buckets.filter((b) => b.name !== bucket.name) })); setBucket(""); }}>
               Delete this empty bucket
             </button>
@@ -182,7 +186,6 @@ export default function Vault({ data, today, update }: { data: Data; today: stri
       <p className="mt-6 text-xs text-muted">Files stay on this device and are not encrypted. The PIN only hides this screen. Keep your originals.</p>
 
       <AnimatePresence>
-        {adding && bucket && <AddFile key="add" bucket={bucket} today={today} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); refresh(); }} />}
         {creating && <NewBucket key="new" buckets={data.buckets} onClose={() => setCreating(false)}
           onCreate={(b) => { update((d) => ({ ...d, buckets: [...d.buckets, b] })); setCreating(false); }} />}
         {pinSheet && <SetPin key="pin" onClose={() => setPinSheet(false)}
@@ -246,63 +249,6 @@ function NewBucket({ buckets, onClose, onCreate }: { buckets: Bucket[]; onClose:
         </label>
         {error && <p role="alert" className="text-sm text-gold">{error}</p>}
         <button className="btn-main w-full">Create bucket</button>
-      </form>
-    </Sheet>
-  );
-}
-
-function AddFile({ bucket, today, onClose, onSaved }: { bucket: Bucket; today: string; onClose: () => void; onSaved: () => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState(DOC_CATEGORIES[0]);
-  const [expires, setExpires] = useState("");
-  const [need, setNeed] = useState("");
-  const [renews, setRenews] = useState(false);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  return (
-    <Sheet title={`Add to ${bucket.name}`} onClose={onClose}>
-      <form className="space-y-3" onSubmit={async (e) => {
-        e.preventDefault();
-        if (!file || saving) return;
-        setSaving(true);
-        try {
-          await putDoc({ id: uid(), bucket: bucket.name, category, expires, need, renews, added: `${today} ${Date.now()}`, name: name.trim() || file.name, fileName: file.name, file });
-          onSaved();
-        } catch { setError("The file could not be saved. Your device may be low on space."); setSaving(false); }
-      }}>
-        <label className="block">PDF or photo, up to {MAX_MB} MB
-          <input type="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="field mt-1"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              const bad = f && (f.size > MAX_MB * 1024 * 1024 || !/^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type));
-              setError(bad ? `Choose a PDF, JPG, PNG or WebP under ${MAX_MB} MB.` : "");
-              setFile(bad ? null : f);
-              if (bad) e.target.value = "";
-            }} />
-        </label>
-        <label className="block">Name
-          <input className="field mt-1" maxLength={80} placeholder={file?.name ?? "Car insurance 2027"} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="block">Category
-          <select className="field mt-1" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {DOC_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-        {bucket.needs.length > 0 && (
-          <label className="block">Which checklist item is this?
-            <select className="field mt-1" value={need} onChange={(e) => setNeed(e.target.value)}>
-              <option value="">None of them</option>
-              {bucket.needs.map((n) => <option key={n}>{n}</option>)}
-            </select>
-          </label>
-        )}
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={renews} onChange={(e) => setRenews(e.target.checked)} /> This date is a renewal</label>
-        <label className="block">Expiry or due date (optional)
-          <input type="date" className="field mt-1" value={expires} onChange={(e) => setExpires(e.target.value)} />
-        </label>
-        {error && <p role="alert" className="text-sm text-gold">{error}</p>}
-        <button className="btn-main w-full" disabled={saving}>{saving ? "Saving" : "Save file"}</button>
       </form>
     </Sheet>
   );

@@ -9,7 +9,8 @@ No login, server or database: everything is saved in the browser you use.
 3. `npm install`, then `npm run dev`, then open http://localhost:3000.
 
 Add `?demo` to the address to see the mockup with sample data (dated 23 Dec 2026), kept apart from yours.
-Tap "Celebration photo" to use a photo from your device.
+Tap "Celebration photo" (or the gear on History) to use a photo from your device. It shows on Today and behind the History chart.
+"Scan" takes a photo and makes it high-contrast greyscale; it does not crop or straighten.
 
 `npm test` checks the repeat-date and week rules.
 
@@ -30,7 +31,9 @@ Tap "Celebration photo" to use a photo from your device.
 |---|---|
 | `components/App.tsx` | Tabs and saving |
 | `components/Today.tsx` | Scoreboard and today's list |
-| `components/Lists.tsx` | All and History |
+| `components/Lists.tsx` | All reminders |
+| `components/History.tsx`, `lib/history.ts` | History chart and day, week, month lists |
+| `components/DocumentForm.tsx` | Add document screen |
 | `components/Vault.tsx` | Buckets, categories, files |
 | `lib/schedule.ts` | Repeat rules and templates |
 | `lib/store.ts` | Saving on the device |
