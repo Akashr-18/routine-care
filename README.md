@@ -32,6 +32,16 @@ Tap "Celebration photo" (or the gear on History) to use a photo from your device
 
 Signed in, the app needs a connection. On first sign-in it offers to move data saved on that device into your account.
 
+## Android app (APK)
+GitHub builds it on every push to `main`. Download `routine-care.apk` from the repo's **Releases** page, open it on the phone and allow the install.
+
+For Google sign-in in the app:
+1. GitHub repo > Settings > Secrets and variables > Actions > Variables: add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+2. Supabase > Authentication > URL Configuration > Redirect URLs: add `com.akashr18.routinecare://login`.
+3. Actions > Build APK > Run workflow.
+
+This is a test (debug) build. Each build is signed with a new key, so uninstall the old one before installing a new one. Uninstalling erases anything saved on the phone only.
+
 ## Limits of this version
 - No notifications: you open the app to see what is due.
 - Without sign-in, data does not sync between devices, and clearing browser data erases it.

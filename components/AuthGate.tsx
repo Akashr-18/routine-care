@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { setUser, supabase } from "@/lib/cloud";
 import { cloudOn } from "@/lib/store";
+import { listenForSignIn, signInWithGoogle } from "@/lib/native";
 import App, { type Account } from "./App";
 
 /** Shows the sign-in screen until there is a Google session. */
@@ -24,7 +25,8 @@ export default function AuthGate() {
         return { id: user.id, account: { email, name: user.user_metadata.full_name ?? email } };
       });
     });
-    return () => data.subscription.unsubscribe();
+    const stop = listenForSignIn(setError);
+    return () => { stop(); data.subscription.unsubscribe(); };
   }, []);
 
   if (state === null) return <p className="p-8 text-muted">Loading</p>;
@@ -39,9 +41,7 @@ export default function AuthGate() {
       <p className="mt-2 text-sm text-muted">Your reminders, notes and documents, private to your account.</p>
       <button className="btn mt-8 w-full bg-white text-[#1f1f1f]" onClick={async () => {
         setError("");
-        const { error } = await supabase!.auth.signInWithOAuth({ provider: "google",
-          options: { redirectTo: location.origin, queryParams: { prompt: "select_account" } } });
-        if (error) setError(error.message);
+        setError(await signInWithGoogle().catch((e: Error) => e.message));
       }}>Continue with Google</button>
       <p className="mt-3 text-xs text-muted">New here? The same button creates your account.</p>
       {error && <p role="alert" className="mt-4 text-sm text-gold">Sign-in failed: {error}</p>}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Routine Care</string>
+    <string name="title_activity_main">Routine Care</string>
+    <string name="package_name">com.akashr18.routinecare</string>
+    <string name="custom_url_scheme">com.akashr18.routinecare</string>
+</resources>

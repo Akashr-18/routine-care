@@ -7,6 +7,7 @@ import type { DocDraft } from "./DocumentForm";
 import { chip } from "./Lists";
 import Sheet from "./Sheet";
 import DocumentPreview from "./DocumentPreview";
+import { isApp, shareFile } from "@/lib/native";
 import Icon, { type IconName } from "./Icon";
 
 const ATTENTION_DAYS = 60;
@@ -292,7 +293,9 @@ function ViewFile({ doc, onClose, onDelete }: { doc: Doc; onClose: () => void; o
         : <p role="status" className="mb-3 text-sm text-muted">{failed ? "The file could not be fetched. Check your connection and open it again." : "Loading file"}</p>}
       <p className="mb-3 break-all text-sm text-muted">{doc.fileName}, {((doc.size ?? 0) / 1024).toFixed(0)} KB</p>
       <div className="flex gap-2">
-        <a className="btn-main flex-1" href={url || undefined} download={doc.fileName}>Download</a>
+        {isApp()
+          ? <button className="btn-main flex-1" disabled={!file} onClick={() => shareFile(file!, doc.fileName).catch(() => setFailed(true))}>Save or share</button>
+          : <a className="btn-main flex-1" href={url || undefined} download={doc.fileName}>Download</a>}
         <button className="btn-quiet" onClick={() => (confirm ? onDelete() : setConfirm(true))}>{confirm ? "Tap again to delete" : "Delete"}</button>
       </div>
     </Sheet>
