@@ -10,7 +10,7 @@ const KINDS = [["done", "Done", "#e11d2e"], ["skipped", "Skipped", "#f5823a"], [
 const dot = (colour: string) => <span className="size-1.5 shrink-0 rounded-full" style={{ background: colour }} />;
 const LABEL = { Daily: "Last 7 days", Weekly: "Last 6 weeks", Monthly: "Last 6 months" };
 
-export default function History({ data, today, settings }: Props & { settings: () => void }) {
+export default function History({ data, today, settings, initials }: Props & { settings: () => void; initials: string }) {
   const [view, setView] = useState<View>("Daily");
   const [open, setOpen] = useState<string>("");
   const weeks = periods(data.history, today, "Weekly").reverse();
@@ -26,7 +26,7 @@ export default function History({ data, today, settings }: Props & { settings: (
           <p className="text-[13px] text-muted">{fromKey(today).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")}</p>
         </div>
         <button onClick={settings} aria-label="Settings" className="grid size-9 place-items-center text-muted"><Icon name="gear" className="size-[19px]" /></button>
-        <span className="grid size-9 place-items-center rounded-full bg-stand font-score font-bold text-gold">AA</span>
+        <button onClick={settings} aria-label="Account" className="grid size-9 place-items-center rounded-full bg-stand font-score font-bold text-gold">{initials}</button>
       </header>
 
       <p className="mt-8 text-[11px] font-bold uppercase tracking-[0.3em] text-muted">Your consistency</p>

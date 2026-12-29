@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { EMPTY, isDemo, loadData, saveData, type Data } from "@/lib/store";
+import { EMPTY, isDemo, loadData, moveLocalData, saveData, cloudOn, type Data } from "@/lib/store";
+import { Conflict, supabase } from "@/lib/cloud";
 import { act, toKey, type Kind, type Reminder } from "@/lib/schedule";
 import { DEMO_TODAY, seedDemo } from "@/lib/demo";
 import Today from "./Today";
@@ -17,8 +18,13 @@ import Icon, { type IconName } from "./Icon";
 const TABS: [string, IconName][] = [["Today", "calendar"], ["All", "list"], ["Docs", "folder"], ["History", "chart"]];
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-export default function App() {
+export type Account = { email: string; name: string };
+
+export default function App({ account }: { account?: Account }) {
   const [data, setData] = useState<Data>(EMPTY);
+  const latest = useRef<Data>(EMPTY); // the newest data, including changes not yet saved
+  const unsaved = useRef<Data | null>(null);
+  const saving = useRef(false);
   const [today, setToday] = useState("");
   const [tab, setTab] = useState("Today");
   const [editing, setEditing] = useState<Reminder | "new" | null>(null);
@@ -33,26 +39,69 @@ export default function App() {
     let timer: ReturnType<typeof setInterval>;
     // Roll over to the new day if the app is left open overnight.
     const tick = () => loaded && setToday(isDemo() ? DEMO_TODAY : toKey(new Date()));
+    const show = (d: Data) => { latest.current = d; setData(d); };
     (async () => {
       try {
-        let saved = loadData();
-        if (isDemo() && !saved.reminders.length) saveData((saved = await seedDemo()));
-        setData(saved);
-      } catch { setError("Saved data could not be read. Nothing will be overwritten until you reload successfully."); return; }
+        if (account) await moveLocalData(account.email);
+        let saved = await loadData();
+        if (isDemo() && !saved.reminders.length) await saveData((saved = await seedDemo()));
+        show(saved);
+      } catch { setError("Your data could not be loaded, so nothing will be changed. Check your connection and reload."); return; }
       loaded = true;
       tick();
       timer = setInterval(tick, 60_000);
     })();
-    document.addEventListener("visibilitychange", tick);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+    // Coming back to the app: pick up changes made on another device.
+    const refresh = async () => {
+      if (document.hidden || !loaded) return;
+      tick();
+      if (!cloudOn() || saving.current || unsaved.current) return;
+      saving.current = true; // hold saves until we know what is stored
+      try {
+        const d = await loadData();
+        if (unsaved.current) { unsaved.current = null; setError("This was updated from your account. Please redo your last change."); }
+        show(d);
+      } catch { /* keep what is on screen */ }
+      saving.current = false;
+      void flush();
+    };
+    const retry = () => void flush();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", retry);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("online", retry); };
   }, []);
 
-  const update = (change: (d: Data) => Data) =>
-    setData((old) => {
-      const next = change(old);
-      try { saveData(next); setError(""); } catch { setError("This browser could not save. Free up space and try again."); }
-      return next;
-    });
+  // One save at a time; changes made while saving are sent together afterwards.
+  async function flush() {
+    if (saving.current) return;
+    saving.current = true;
+    while (unsaved.current) {
+      const next = unsaved.current;
+      unsaved.current = null;
+      try {
+        await saveData(next);
+        setError("");
+      } catch (e) {
+        if (e instanceof Conflict) {
+          unsaved.current = null;
+          try { latest.current = await loadData(); unsaved.current = null; setData(latest.current); setError("This was changed on another device, so it has been reloaded. Please redo your last change."); }
+          catch { setError("Could not reload. Check your connection and reload the app."); }
+        } else {
+          unsaved.current ??= next; // keep it for the next try
+          setError("Not saved. Check your connection; it will retry with your next change.");
+          break;
+        }
+      }
+    }
+    saving.current = false;
+  }
+
+  const update = (change: (d: Data) => Data) => {
+    latest.current = change(latest.current);
+    setData(latest.current);
+    unsaved.current = latest.current;
+    void flush();
+  };
 
   const mark = (r: Reminder, kind: Kind) =>
     update((d) => {
@@ -81,6 +130,7 @@ export default function App() {
 
   if (!today) return <p className="p-8 text-muted">{error || "Loading"}</p>;
 
+  const initials = account ? account.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : "AA";
   const props = { data, today, update, mark, undo, edit: setEditing };
   return (
     <MotionConfig reducedMotion="user">
@@ -89,14 +139,14 @@ export default function App() {
           <header className="mb-4 flex items-center gap-2.5">
             <span className="grid size-9 place-items-center rounded-[10px] bg-ball font-score text-2xl font-bold">R</span>
             <h1 className="flex-1 font-score text-[22px] font-bold uppercase tracking-wider">Routine Care</h1>
-            <span className="grid size-9 place-items-center rounded-full bg-line text-[13px] font-bold text-gold">AA</span>
+            <button onClick={() => setSettings(true)} aria-label="Account and settings" className="grid size-9 place-items-center rounded-full bg-line text-[13px] font-bold text-gold">{initials}</button>
           </header>
         )}
         {error && <p role="alert" className="mb-4 rounded-xl border border-ball p-3 text-sm">{error}</p>}
         <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}>
           {tab === "Today" && <Today {...props} />}
           {tab === "All" && <AllReminders {...props} />}
-          {tab === "History" && <History {...props} settings={() => setSettings(true)} />}
+          {tab === "History" && <History {...props} initials={initials} settings={() => setSettings(true)} />}
           {tab === "Docs" && <Vault data={data} today={today} update={update} saved={saved} addDocument={setDocument} />}
         </motion.div>
       </main>
@@ -135,6 +185,7 @@ export default function App() {
         )}
         {settings && (
           <Sheet key="settings" title="Settings" onClose={() => setSettings(false)}>
+            <p className="mb-3 break-all text-sm text-muted">{account ? `Signed in as ${account.email}` : "Saved on this device only."}</p>
             <label className="btn-quiet w-full cursor-pointer">
               {data.photo ? "Change background photo" : "Choose background photo"}
               <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
@@ -145,6 +196,10 @@ export default function App() {
               }} />
             </label>
             {data.photo && <button className="btn-quiet mt-3 w-full" onClick={() => { update((d) => ({ ...d, photo: "" })); setSettings(false); }}>Remove photo</button>}
+            {account && <button className="btn-quiet mt-3 w-full" onClick={() => {
+              if (unsaved.current && !confirm("Your last change is not saved yet. Sign out anyway?")) return;
+              void supabase!.auth.signOut({ scope: "local" });
+            }}>Sign out</button>}
           </Sheet>
         )}
         {editing && (

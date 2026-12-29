@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { DOC_CATEGORIES, deleteDoc, listDocs, type Bucket, type Data, type Doc } from "@/lib/store";
+import { DOC_CATEGORIES, deleteDoc, fileOf, listDocs, cloudOn, type Bucket, type Data, type Doc } from "@/lib/store";
 import { daysBetween, fromKey } from "@/lib/schedule";
 import type { DocDraft } from "./DocumentForm";
 import { chip } from "./Lists";
@@ -33,7 +33,7 @@ export default function Vault({ data, today, update, saved, addDocument }: {
   const [removing, setRemoving] = useState(false);
 
   const refresh = () => listDocs().then((d) => setDocs(d.sort((a, b) => b.added.localeCompare(a.added))))
-    .catch(() => setError("This browser is blocking storage. Private windows often do; try a normal one."));
+    .catch(() => setError("Your documents could not be loaded. Check your connection and reload."));
   useEffect(() => { refresh(); }, [saved]);
   // Lock again when the app goes to the background.
   useEffect(() => {
@@ -186,7 +186,7 @@ export default function Vault({ data, today, update, saved, addDocument }: {
         </>
       )}
 
-      <p className="mt-6 text-xs text-muted">Files stay on this device and are not encrypted. The PIN only hides this screen. Keep your originals.</p>
+      <p className="mt-6 text-xs text-muted">{cloudOn() ? "Files are private to your account, but not end-to-end encrypted." : "Files stay on this device and are not encrypted."} The PIN only hides this screen. Keep your originals.</p>
       {data.pin && (
         <button className="btn-quiet mt-3" onClick={() => {
           if (!removing) return setRemoving(true);
@@ -272,17 +272,25 @@ function NewBucket({ buckets, onClose, onCreate }: { buckets: Bucket[]; onClose:
 }
 
 function ViewFile({ doc, onClose, onDelete }: { doc: Doc; onClose: () => void; onDelete: () => void }) {
+  const [file, setFile] = useState<Blob | null>(null);
   const [url, setUrl] = useState("");
+  const [failed, setFailed] = useState(false);
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
-    const u = URL.createObjectURL(doc.file);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
+    let u = "";
+    let closed = false;
+    fileOf(doc).then((f) => {
+      if (closed) return;
+      u = URL.createObjectURL(f);
+      setFile(f); setUrl(u);
+    }).catch(() => !closed && setFailed(true));
+    return () => { closed = true; URL.revokeObjectURL(u); };
   }, [doc]);
   return (
     <Sheet title={doc.name} onClose={onClose}>
-      <DocumentPreview file={doc.file} name={doc.name} />
-      <p className="mb-3 break-all text-sm text-muted">{doc.fileName}, {(doc.file.size / 1024).toFixed(0)} KB</p>
+      {file ? <DocumentPreview file={file} name={doc.name} />
+        : <p role="status" className="mb-3 text-sm text-muted">{failed ? "The file could not be fetched. Check your connection and open it again." : "Loading file"}</p>}
+      <p className="mb-3 break-all text-sm text-muted">{doc.fileName}, {((doc.size ?? 0) / 1024).toFixed(0)} KB</p>
       <div className="flex gap-2">
         <a className="btn-main flex-1" href={url || undefined} download={doc.fileName}>Download</a>
         <button className="btn-quiet" onClick={() => (confirm ? onDelete() : setConfirm(true))}>{confirm ? "Tap again to delete" : "Delete"}</button>

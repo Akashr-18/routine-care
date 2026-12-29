@@ -55,7 +55,7 @@ export default function DocumentForm({ buckets, today, draft, onClose, onSaved }
           await putDoc({ id: uid(), name: name.trim() || file.name, category, buckets: linked, expires, need: draft.need,
             added: `${today} ${Date.now()}`, fileName: file.name, file });
           onSaved();
-        } catch { setError("The file could not be saved. Your device may be low on space."); setBusy(false); }
+        } catch { setError("The file could not be saved. Check your connection and free space, then try again."); setBusy(false); }
       }}>
         <p className="mb-2.5 text-[13px] text-muted">Source</p>
         <div className="grid grid-cols-3 gap-2.5">

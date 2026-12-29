@@ -1,7 +1,7 @@
 # Routine Care (Night Match)
 
 Personal care reminders and a document vault. Next.js, React, TypeScript, Tailwind CSS, Framer Motion.
-No login, server or database: everything is saved in the browser you use.
+Google sign-in and per-user storage with Supabase. Until that is set up (below), the app saves in the browser only.
 
 ## Run it
 1. Install Node.js 22.18 or newer.
@@ -19,10 +19,23 @@ Tap "Celebration photo" (or the gear on History) to use a photo from your device
 2. Netlify: Add new project > Import from GitHub > pick it. Settings come from `netlify.toml`.
 3. Open the Netlify link on your phone, then use "Add to Home screen" from the browser menu.
 
+## Turn on Google sign-in
+1. **Supabase:** open a project (your notes-app one works; tables here start with `rc_`). SQL Editor > paste `supabase/schema.sql` > Run.
+2. **Supabase:** Authentication > Sign In / Providers > Google. Copy the callback URL shown there.
+3. **Google Cloud Console:** create a project > Google Auth Platform > fill in the consent screen (External) > Clients > Create client > Web application.
+   - Authorized JavaScript origins: your Netlify address and `http://localhost:3000`
+   - Authorized redirect URIs: the Supabase callback URL from step 2
+4. **Supabase:** paste the Client ID and Client Secret into the Google provider and enable it.
+5. **Supabase:** Authentication > URL Configuration. Add your Netlify address and `http://localhost:3000` to Redirect URLs. Set Site URL to the Netlify address (in a shared project, leave it).
+6. **Netlify:** add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (see `env.example`), then trigger a new deploy.
+7. While the Google app is in "Testing", only the test users you list can sign in. Publish it to let anyone sign up.
+
+Signed in, the app needs a connection. On first sign-in it offers to move data saved on that device into your account.
+
 ## Limits of this version
 - No notifications: you open the app to see what is due.
-- Data does not sync between devices, and clearing browser data erases it.
-- Vault files are not encrypted. The optional PIN only hides the screen: the pill on Docs locks it, the PIN unlocks it, and "Remove PIN lock" turns it off.
+- Without sign-in, data does not sync between devices, and clearing browser data erases it.
+- Vault files are not end-to-end encrypted: whoever owns the Supabase project can open them. The optional PIN only hides the screen: the pill on Docs locks it, the PIN unlocks it, and "Remove PIN lock" turns it off.
 - Existing Base44 reminders are not imported; add them again (the quick picks under + help).
 - It needs a connection to load.
 
@@ -37,4 +50,6 @@ Tap "Celebration photo" (or the gear on History) to use a photo from your device
 | `components/DocumentPreview.tsx` | Photo and PDF preview |
 | `components/Vault.tsx` | Buckets, categories, files |
 | `lib/schedule.ts` | Repeat rules and templates |
-| `lib/store.ts` | Saving on the device |
+| `lib/store.ts` | Saving, on the device or in the account |
+| `lib/cloud.ts`, `supabase/schema.sql` | Supabase calls and access rules |
+| `components/AuthGate.tsx` | Google sign-in screen |

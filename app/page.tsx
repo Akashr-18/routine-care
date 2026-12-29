@@ -1,2 +1,2 @@
-import App from "@/components/App";
-export default function Page() { return <App />; }
+import AuthGate from "@/components/AuthGate";
+export default function Page() { return <AuthGate />; }
